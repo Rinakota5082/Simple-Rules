@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 848409ee8ba454f42a5ddff137688a27, type: 3}
+  m_Name: GameImageLibrary
+  m_EditorClassIdentifier: Unity.XR.ARSubsystems::UnityEngine.XR.ARSubsystems.XRReferenceImageLibrary
+  m_GuidLow: 5281382582805156391
+  m_GuidHigh: 15962472816011716756
+  m_DataStore:
+    m_Storage: []
+  m_Images:
+  - m_SerializedGuid:
+      m_GuidLow: 5053910921611673677
+      m_GuidHigh: 11078157412740187298
+    m_SerializedTextureGuid:
+      m_GuidLow: 3306823367225452325
+      m_GuidHigh: 11876310403403511433
+    m_Size: {x: 0.2, y: 0.4}
+    m_SpecifySize: 1
+    m_Name: uno_22
+    m_Texture: {fileID: 2800000, guid: 0a6f272532552de4897624756321d1a4, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 4875713157434806102
+      m_GuidHigh: 15702774984658809986
+    m_SerializedTextureGuid:
+      m_GuidLow: 6490895054875090984
+      m_GuidHigh: 7918624961085505897
+    m_Size: {x: 0.2, y: 0.2}
+    m_SpecifySize: 1
+    m_Name: marrakech_24
+    m_Texture: {fileID: 2800000, guid: 842b60284aa95a1469010b8b729be46d, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 4633322312044430012
+      m_GuidHigh: 1900589295202238372
+    m_SerializedTextureGuid:
+      m_GuidLow: 5837888133709905038
+      m_GuidHigh: 12414120697945328330
+    m_Size: {x: 0.2, y: 0.2}
+    m_SpecifySize: 1
+    m_Name: cheese_1
+    m_Texture: {fileID: 2800000, guid: c03f3c8e58535104ca0adb7f00d147ac, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 4749954092080299502
+      m_GuidHigh: 17989451272732635038
+    m_SerializedTextureGuid:
+      m_GuidLow: 5000353361304477462
+      m_GuidHigh: 6735210185424787547
+    m_Size: {x: 0.2, y: 0.2}
+    m_SpecifySize: 1
+    m_Name: cheese_3
+    m_Texture: {fileID: 2800000, guid: 9bfbdf16d2e345645b58d69dfa45785d, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 5373195143605526636
+      m_GuidHigh: 1028175681157465519
+    m_SerializedTextureGuid:
+      m_GuidLow: 1595406481321443560
+      m_GuidHigh: 8402651348998549323
+    m_Size: {x: 0.2, y: 0.2}
+    m_SpecifySize: 1
+    m_Name: cheese_11111
+    m_Texture: {fileID: 2800000, guid: ef8540e805bd16244bef83fce1369c74, type: 3}
+  - m_SerializedGuid:
+      m_GuidLow: 4860828630357293417
+      m_GuidHigh: 449765075781640611
+    m_SerializedTextureGuid:
+      m_GuidLow: 11728521629848324231
+      m_GuidHigh: 11568801916058114315
+    m_Size: {x: 0.2, y: 0.2}
+    m_SpecifySize: 1
+    m_Name: cheese_cover
+    m_Texture: {fileID: 2800000, guid: 2f9848871448a2c40b99806b0ca48ca0, type: 3}
