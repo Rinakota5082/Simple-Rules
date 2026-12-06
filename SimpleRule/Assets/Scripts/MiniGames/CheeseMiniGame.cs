@@ -6,12 +6,19 @@ using UnityEngine;
 /// "Мышь и кошки": доведи мышку до норы, не попавшись кошкам.
 /// Один ход = шаг на соседнюю клетку или ожидание (тап по мышке). Кошки ходят туда-сюда по своим маршрутам.
 /// Доска лежит на коробке (оси X/Z якоря), тап - по клетке на доске.
+/// Модели кошки и мышки берутся из CheeseModels; если их нет - простые фигуры.
 /// </summary>
 public class CheeseMiniGame : MiniGameBase
 {
+    public static GameObject CatPrefab;
+    public static GameObject MousePrefab;
+
     const int N = 5;
     const float Cell = 0.035f;
     const float Lift = 0.006f;
+    const float CatSize = Cell * 0.8f;    // ширина модели кошки на доске
+    const float MouseSize = Cell * 0.6f;  // ширина модели мышки
+    const float ModelYaw = 0f;            // если модель смотрит не вперёд по Z, поверните здесь (90, 180, -90)
 
     class Level
     {
@@ -59,6 +66,7 @@ public class CheeseMiniGame : MiniGameBase
     List<GameObject> levelObjs = new List<GameObject>();
     Vector3 mouseTarget;
     List<Vector3> catTargets = new List<Vector3>();
+    float actorHeight = 0.01f; // высота центра фигурки над доской (у моделей - 0, их низ стоит на доске)
 
     Level L => levels[levelIndex];
 
@@ -106,12 +114,44 @@ public class CheeseMiniGame : MiniGameBase
         return g;
     }
 
+    // Модель в обёртке: обёртка стоит в точке клетки, модель внутри отмасштабирована до size и стоит низом на доске.
+    // Размер меряем у модели, не вложенной в якорь, чтобы поворот коробки не искажал габариты.
+    GameObject SpawnModel(GameObject prefab, float size, Vector3 localPos)
+    {
+        var holder = new GameObject(prefab.name + "_Actor");
+        holder.transform.SetParent(transform, false);
+        holder.transform.localPosition = localPos;
+
+        var model = Instantiate(prefab, Vector3.zero, Quaternion.identity);
+        foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
+        foreach (var rb in model.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
+
+        var renderers = model.GetComponentsInChildren<Renderer>();
+        if (renderers.Length > 0)
+        {
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            float width = Mathf.Max(b.size.x, b.size.z);
+            if (width > 1e-5f) model.transform.localScale *= size / width;
+
+            b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            model.transform.position = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+        }
+
+        model.transform.SetParent(holder.transform, false); // позиция внутри обёртки остаётся той, что посчитана
+        model.transform.localRotation = Quaternion.Euler(0f, ModelYaw, 0f);
+        levelObjs.Add(holder);
+        return holder;
+    }
+
     void LoadLevel(int index)
     {
         levelIndex = index;
         foreach (var o in levelObjs) if (o != null) Destroy(o);
         levelObjs.Clear(); catObjs.Clear(); catTargets.Clear();
         tick = 0; mouse = Start; busy = false;
+        actorHeight = (CatPrefab != null || MousePrefab != null) ? 0f : 0.01f;
 
         Prim(PrimitiveType.Cylinder, Pos(Hole, 0.001f), new Vector3(Cell * 0.7f, 0.001f, Cell * 0.7f), new Color(0.12f, 0.1f, 0.1f));
         foreach (var s in L.stones)
@@ -119,15 +159,22 @@ public class CheeseMiniGame : MiniGameBase
         for (int i = 0; i < L.paths.Count; i++)
         {
             var p = CatPos(i, 0);
-            var c = Prim(PrimitiveType.Cube, Pos(p, 0.01f), new Vector3(Cell * 0.7f, 0.02f, Cell * 0.7f), new Color(0.85f, 0.15f, 0.15f));
+            GameObject c = CatPrefab != null
+                ? SpawnModel(CatPrefab, CatSize, Pos(p, ActorH(true)))
+                : Prim(PrimitiveType.Cube, Pos(p, 0.01f), new Vector3(Cell * 0.7f, 0.02f, Cell * 0.7f), new Color(0.85f, 0.15f, 0.15f));
             catObjs.Add(c.transform); catTargets.Add(c.transform.localPosition);
         }
-        var m = Prim(PrimitiveType.Sphere, Pos(mouse, 0.01f), Vector3.one * (Cell * 0.55f), new Color(0.55f, 0.55f, 0.6f));
+        GameObject m = MousePrefab != null
+            ? SpawnModel(MousePrefab, MouseSize, Pos(mouse, ActorH(false)))
+            : Prim(PrimitiveType.Sphere, Pos(mouse, 0.01f), Vector3.one * (Cell * 0.55f), new Color(0.55f, 0.55f, 0.6f));
         mouseObj = m.transform; mouseTarget = mouseObj.localPosition;
 
         Refresh();
-        Status?.Invoke("Уровень " + (levelIndex + 1) + "/" + levels.Length + ": проведи мышку (серый шар) в нору (чёрный круг). Красные кубы - кошки. Тап по зелёной клетке - шаг, тап по мышке - ждать");
+        Status?.Invoke("Уровень " + (levelIndex + 1) + "/" + levels.Length + ": проведи мышку в нору (чёрный круг), не попадись кошкам. Красная клетка - туда придёт кошка, зелёная - можно идти. Тап по зелёной клетке - шаг, тап по мышке - ждать");
     }
+
+    // 0 для моделей этого типа, 0.01 для простой фигуры
+    float ActorH(bool cat) => (cat ? CatPrefab : MousePrefab) != null ? 0f : 0.01f;
 
     bool Free(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < N && c.y < N && !L.stones.Contains(c);
 
@@ -160,12 +207,22 @@ public class CheeseMiniGame : MiniGameBase
         }
     }
 
+    // плавно едем к цели и поворачиваемся мордой по ходу движения
+    void MoveTowards(Transform t, Vector3 target, float k)
+    {
+        var delta = target - t.localPosition;
+        delta.y = 0f;
+        if (delta.sqrMagnitude > 1e-6f)
+            t.localRotation = Quaternion.Slerp(t.localRotation, Quaternion.LookRotation(delta.normalized, Vector3.up), k);
+        t.localPosition = Vector3.Lerp(t.localPosition, target, k);
+    }
+
     void Update()
     {
         float k = 1f - Mathf.Exp(-14f * Time.deltaTime);
-        if (mouseObj != null) mouseObj.localPosition = Vector3.Lerp(mouseObj.localPosition, mouseTarget, k);
+        if (mouseObj != null) MoveTowards(mouseObj, mouseTarget, k);
         for (int i = 0; i < catObjs.Count; i++)
-            catObjs[i].localPosition = Vector3.Lerp(catObjs[i].localPosition, catTargets[i], k);
+            MoveTowards(catObjs[i], catTargets[i], k);
 
         if (busy || finished || Cam == null) return;
         if (!TryGetTap(out var screen)) return;
@@ -188,8 +245,8 @@ public class CheeseMiniGame : MiniGameBase
         busy = true;
         bool ok = Safe(mouse, target);
         for (int i = 0; i < catObjs.Count; i++)
-            catTargets[i] = Pos(CatPos(i, tick + 1), 0.01f);
-        mouseTarget = Pos(target, 0.01f);
+            catTargets[i] = Pos(CatPos(i, tick + 1), ActorH(true));
+        mouseTarget = Pos(target, ActorH(false));
         yield return new WaitForSeconds(0.35f);
 
         if (!ok)
