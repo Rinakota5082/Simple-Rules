@@ -7,16 +7,15 @@ using UnityEngine;
 /// Нужно тапнуть карту того же цвета или с тем же значением (Wild подходит всегда).
 /// За 45 секунд набрать как можно больше очков. Учит базовому правилу хода.
 ///
-/// Карта - префаб из UnoModels (иначе цветной прямоугольник). Для префаба код:
-///  - красит материалы, имя которых начинается с "001" (в цвет карты);
-///  - цифры и "+2"/"Wild" печатает текстом над лицевой стороной;
-///  - для "Skip" и "Rev" включает дочерние объекты, в имени которых есть skip / rev (иначе пишет текст);
-///  - сам добавляет BoxCollider для тапа.
-/// Карта в префабе должна лежать лицевой стороной вверх (по оси Y).
+/// Карты - плоские цветные прямоугольники с текстом. Поверх цветной карты (если задана) лежит картинка-основа BaseTexture:
+/// она есть на всех картах постоянно, прозрачные места пропускают цвет карты. Для карт Skip и Rev вместо текста показывается картинка
+/// из UnoModels (если задана), поверх карты.
 /// </summary>
 public class UnoMiniGame : MiniGameBase
 {
-    public static GameObject CardPrefab;
+    public static Texture2D SkipTexture;
+    public static Texture2D ReverseTexture;
+    public static Texture2D BaseTexture;
 
     const float GameTime = 45f;
     const int HandSize = 5;
@@ -41,7 +40,7 @@ public class UnoMiniGame : MiniGameBase
     class CardView
     {
         public GameObject go;
-        public List<Material> paint = new List<Material>();
+        public Material paint;
         public TextMeshPro label;
         public GameObject skipIcon, revIcon;
     }
@@ -60,7 +59,6 @@ public class UnoMiniGame : MiniGameBase
     string message = "";
     float messageUntil;
     string lastStatus;
-    bool warnedPaint;
 
     protected override void OnBegin()
     {
@@ -83,16 +81,6 @@ public class UnoMiniGame : MiniGameBase
 
     CardView MakeView(Transform parent, Vector3 localPos, float scale, int slot)
     {
-        if (CardPrefab != null)
-        {
-            var v = MakeModelView(parent, localPos, scale, slot);
-            if (v != null) return v;
-        }
-        return MakeQuadView(parent, localPos, scale, slot);
-    }
-
-    CardView MakeQuadView(Transform parent, Vector3 localPos, float scale, int slot)
-    {
         var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
         quad.name = slot < 0 ? "TopCard" : "Card" + slot;
         quad.transform.SetParent(parent, false);
@@ -107,84 +95,48 @@ public class UnoMiniGame : MiniGameBase
         // масштаб квада нестандартный (ширина != высота), компенсируем для подписи
         label.transform.localScale = new Vector3(1f / quad.transform.localScale.x * CardW * scale,
                                                  1f / quad.transform.localScale.y * CardW * scale, 1f);
-        var view = new CardView { go = quad, label = label };
-        view.paint.Add(r.sharedMaterial);
+
+        // Слои над картой (высота): цвет 2 мм, основа 3.5 мм, значок 5 мм, текст 6 мм. sortingOrder держит порядок прозрачных.
+        label.transform.localPosition = new Vector3(0f, 0f, -0.004f);
+        label.sortingOrder = 2;
+
+        var view = new CardView { go = quad, label = label, paint = r.sharedMaterial };
+        // Картинки лежат отдельными объектами рядом с картой (не дочерними: у карты неравномерный масштаб исказил бы их)
+        MakeBase(parent, BaseTexture, localPos + Vector3.up * 0.0035f, CardW * scale, CardH * scale);
+        view.skipIcon = MakeIcon(parent, SkipTexture, localPos + Vector3.up * 0.005f, CardW * 0.7f * scale);
+        view.revIcon = MakeIcon(parent, ReverseTexture, localPos + Vector3.up * 0.005f, CardW * 0.7f * scale);
         return view;
     }
 
-    static Bounds BoundsOf(Renderer[] rs)
+    static GameObject MakeIcon(Transform parent, Texture2D tex, Vector3 localPos, float worldSize)
     {
-        var b = rs[0].bounds;
-        for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
-        return b;
+        if (tex == null) return null;
+        var go = new GameObject("Icon_" + tex.name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // лежит плашмя, лицом вверх
+        float ppu = Mathf.Max(tex.width, tex.height) / worldSize;   // большая сторона картинки = worldSize метров
+        var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), ppu);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.sortingOrder = 1;
+        go.SetActive(false);
+        return go;
     }
 
-    // Карта из префаба. Размер меряем у модели, не вложенной в якорь, чтобы поворот коробки не искажал габариты.
-    CardView MakeModelView(Transform parent, Vector3 localPos, float scale, int slot)
+    // Картинка-основа растягивается ровно на карту (ширина x высота), всегда видна.
+    static void MakeBase(Transform parent, Texture2D tex, Vector3 localPos, float width, float height)
     {
-        var model = Instantiate(CardPrefab, Vector3.zero, Quaternion.identity);
-        foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
-        foreach (var rb in model.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
-
-        var rends = model.GetComponentsInChildren<Renderer>(true);
-        if (rends.Length == 0)
-        {
-            Destroy(model);
-            return null;
-        }
-
-        var b = BoundsOf(rends);
-        // длинной стороной вдоль Z, чтобы текст читался со стороны игрока
-        if (b.size.x > b.size.z)
-        {
-            model.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-            b = BoundsOf(rends);
-        }
-        model.transform.localScale *= CardH / Mathf.Max(b.size.z, 1e-5f);
-        b = BoundsOf(rends);
-        model.transform.position = new Vector3(-b.center.x, -b.min.y, -b.center.z); // центр по XZ, низ на доске
-        float thickness = Mathf.Max(b.size.y, 0.004f);
-        float width = b.size.x, length = b.size.z;
-
-        var holder = new GameObject(slot < 0 ? "TopCard" : "Card" + slot);
-        holder.transform.SetParent(parent, false);
-        holder.transform.localPosition = localPos;
-        holder.transform.localScale = Vector3.one * scale;
-        model.transform.SetParent(holder.transform, false);
-
-        var box = holder.AddComponent<BoxCollider>();
-        box.center = new Vector3(0f, thickness * 0.5f, 0f);
-        box.size = new Vector3(width, thickness, length);
-        if (slot >= 0) holder.AddComponent<SlotTag>().slot = slot;
-
-        var view = new CardView { go = holder };
-
-        // материалы цвета: имя начинается с "001" (экземпляры получают суффикс " (Instance)")
-        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-            foreach (var m in r.materials)
-                if (m != null && m.name.StartsWith("001")) view.paint.Add(m);
-        if (view.paint.Count == 0 && !warnedPaint)
-        {
-            warnedPaint = true;
-            Debug.LogWarning("UnoMiniGame: в префабе карты нет материала с именем, начинающимся на 001 - цвет карт не меняется.");
-        }
-
-        // значки Skip / Rev по имени дочернего объекта
-        foreach (var t in model.GetComponentsInChildren<Transform>(true))
-        {
-            if (t == model.transform) continue;
-            string n = t.name.ToLowerInvariant();
-            if (view.skipIcon == null && (n.Contains("skip") || n.Contains("пропуск"))) view.skipIcon = t.gameObject;
-            else if (view.revIcon == null && (n.Contains("rev") || n.Contains("реверс") || n.Contains("разворот"))) view.revIcon = t.gameObject;
-        }
-
-        // цифры: текст над лицевой стороной, лежит лицом вверх
-        var label = MakeLabel(holder.transform, "", 5f, Color.white);
-        label.transform.localPosition = new Vector3(0f, thickness + 0.001f, 0f);
-        label.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        label.transform.localScale = Vector3.one * CardW;
-        view.label = label;
-        return view;
+        if (tex == null) return;
+        var go = new GameObject("CardBase");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width); // ширина спрайта = 1 ед.
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.sortingOrder = 0;
+        go.transform.localScale = new Vector3(width, height * tex.width / tex.height, 1f);
     }
 
     static Card RandomCard(bool allowWild)
@@ -209,8 +161,7 @@ public class UnoMiniGame : MiniGameBase
 
     void Apply(CardView v, Card c)
     {
-        var col = c.IsWild ? new Color(0.12f, 0.12f, 0.12f) : Palette[c.color];
-        foreach (var m in v.paint) SetColor(m, col);
+        SetColor(v.paint, c.IsWild ? new Color(0.12f, 0.12f, 0.12f) : Palette[c.color]);
 
         bool skip = c.value == "Skip" && v.skipIcon != null;
         bool rev = c.value == "Rev" && v.revIcon != null;

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 9f464d0ee42fb544ab030df485d10960
+guid: 00d526aa6e35c7a4a9b44c135bfee0a1
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
@@ -8,17 +8,17 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material
-    second: {fileID: 2100000, guid: b2566deedce19244e842b6527b70dac6, type: 2}
+    second: {fileID: 2100000, guid: 39695ea460245094fa60852dadc6996c, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.001
-    second: {fileID: 2100000, guid: e56de853b28fe88468ca064f055772cf, type: 2}
+    second: {fileID: 2100000, guid: fe9ea57b38de9af4bb053e2be28cc8ff, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.002
-    second: {fileID: 2100000, guid: 458d9e1fe9f97454a9c8a233cfa4a400, type: 2}
+    second: {fileID: 2100000, guid: 54c6200a3df93df4192e10db34b7dee2, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -48,7 +48,7 @@ ModelImporter:
     isReadable: 0
   meshes:
     lODScreenPercentages: []
-    globalScale: 200
+    globalScale: 10
     meshCompression: 0
     addColliders: 0
     useSRGBMaterialColor: 1
@@ -106,7 +106,7 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
-    globalScale: 2
+    globalScale: 10
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0

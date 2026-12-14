@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 457c6b71f5cf6fd4595330270226c354
+guid: 1b3d03e7f9fe40f49bab478a74646cb7
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
@@ -8,27 +8,27 @@ ModelImporter:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material
-    second: {fileID: 2100000, guid: 7fad1bb4168a0784cba1dcd85548c539, type: 2}
+    second: {fileID: 2100000, guid: 396c0ed39fcf48a459c969dafedc36e8, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.001
-    second: {fileID: 2100000, guid: 16efaacca0950ff4a9cc0c4bb3816bee, type: 2}
+    second: {fileID: 2100000, guid: b20e962a2cb0bca4e9badbfb4b42a1dd, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.002
-    second: {fileID: 2100000, guid: 6cc607834c71fb341a2067a36096e14f, type: 2}
+    second: {fileID: 2100000, guid: 458d9e1fe9f97454a9c8a233cfa4a400, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.003
-    second: {fileID: 2100000, guid: 09f40a7dd5df6164eb27f49e1a57f491, type: 2}
+    second: {fileID: 2100000, guid: 91f5db84a216ea7419388150e707d954, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Material.004
-    second: {fileID: 2100000, guid: 485305003f9bbbd4caee790a9cf3ca4d, type: 2}
+    second: {fileID: 2100000, guid: 7226509250399ca4e85791273ffb0189, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -58,7 +58,7 @@ ModelImporter:
     isReadable: 0
   meshes:
     lODScreenPercentages: []
-    globalScale: 100
+    globalScale: 5
     meshCompression: 0
     addColliders: 0
     useSRGBMaterialColor: 1
@@ -116,7 +116,7 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
-    globalScale: 1
+    globalScale: 0.049999997
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0

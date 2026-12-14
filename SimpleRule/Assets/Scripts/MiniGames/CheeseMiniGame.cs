@@ -16,9 +16,11 @@ public class CheeseMiniGame : MiniGameBase
     const int N = 5;
     const float Cell = 0.035f;
     const float Lift = 0.006f;
-    const float CatSize = Cell * 0.8f;    // ширина модели кошки на доске
-    const float MouseSize = Cell * 0.6f;  // ширина модели мышки
-    const float ModelYaw = 0f;            // если модель смотрит не вперёд по Z, поверните здесь (90, 180, -90)
+    const float CatWidth = Cell * 0.8f;   // ширина кошки на доске
+    const float MouseWidth = Cell * 0.6f; // ширина мышки
+    public static float CatScale = 1f;    // множитель размера кошки (задаётся в CheeseModels)
+    public static float MouseScale = 1f;  // множитель размера мышки
+    const float ModelYaw = 0f;            // добавочный поворот, если модель идёт боком (90, 180, -90)
 
     class Level
     {
@@ -114,36 +116,62 @@ public class CheeseMiniGame : MiniGameBase
         return g;
     }
 
-    // Модель в обёртке: обёртка стоит в точке клетки, модель внутри отмасштабирована до size и стоит низом на доске.
-    // Размер меряем у модели, не вложенной в якорь, чтобы поворот коробки не искажал габариты.
-    GameObject SpawnModel(GameObject prefab, float size, Vector3 localPos)
+    // Габариты видимых рендереров в локальных координатах holder (по углам, чтобы поворот не искажал размер).
+    static Bounds LocalBounds(Transform holder, Renderer[] rs)
+    {
+        bool any = false;
+        var result = new Bounds(Vector3.zero, Vector3.zero);
+        foreach (var r in rs)
+        {
+            if (!r.gameObject.activeInHierarchy) continue;
+            var wb = r.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = wb.center + Vector3.Scale(wb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var p = holder.InverseTransformPoint(corner);
+                if (!any) { result = new Bounds(p, Vector3.zero); any = true; }
+                else result.Encapsulate(p);
+            }
+        }
+        return result;
+    }
+
+    // Модель ставится с её поворотом и вложенными объектами, как в префабе. Размер подгоняется автоматически:
+    // самая длинная сторона на доске = targetWidth * scaleMul. Модель центрируется по клетке и стоит низом на доске.
+    GameObject SpawnModel(GameObject prefab, float targetWidth, float scaleMul, Vector3 localPos)
     {
         var holder = new GameObject(prefab.name + "_Actor");
         holder.transform.SetParent(transform, false);
         holder.transform.localPosition = localPos;
+        holder.transform.localScale = Vector3.one;
 
-        var model = Instantiate(prefab, Vector3.zero, Quaternion.identity);
+        var model = Instantiate(prefab, holder.transform, false);
+        model.SetActive(true); // копия выключенного объекта сцены иначе осталась бы невидимой
+        model.transform.localPosition = Vector3.zero;
         foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
         foreach (var rb in model.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
 
-        var renderers = model.GetComponentsInChildren<Renderer>();
-        if (renderers.Length > 0)
+        var rends = model.GetComponentsInChildren<Renderer>(true);
+        var bnd = LocalBounds(holder.transform, rends);
+        float width = Mathf.Max(bnd.size.x, bnd.size.z);
+        float fit = 1f;
+        if (rends.Length == 0 || width < 1e-5f || float.IsNaN(width) || float.IsInfinity(width))
+            Debug.LogWarning("CheeseMiniGame: у модели '" + prefab.name + "' не удалось измерить размер (рендереров: " + rends.Length + "). Масштаб не менялся.");
+        else
         {
-            var b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            float width = Mathf.Max(b.size.x, b.size.z);
-            if (width > 1e-5f) model.transform.localScale *= size / width;
-
-            b = renderers[0].bounds;
-            foreach (var r in renderers) b.Encapsulate(r.bounds);
-            model.transform.position = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+            fit = targetWidth / width;
+            model.transform.localPosition = new Vector3(-bnd.center.x, -bnd.min.y, -bnd.center.z);
         }
+        holder.transform.localScale = Vector3.one * (fit * scaleMul);
+        model.transform.localRotation = model.transform.localRotation * Quaternion.Euler(0f, ModelYaw, 0f);
+        Debug.Log("CheeseMiniGame: модель '" + prefab.name + "': рендереров " + rends.Length + ", габарит " + bnd.size + ", масштаб " + (fit * scaleMul));
 
-        model.transform.SetParent(holder.transform, false); // позиция внутри обёртки остаётся той, что посчитана
-        model.transform.localRotation = Quaternion.Euler(0f, ModelYaw, 0f);
         levelObjs.Add(holder);
         return holder;
     }
+
+    string Diag() =>
+        "[модели: кошка " + (CatPrefab != null ? "задана" : "НЕТ") + ", мышь " + (MousePrefab != null ? "задана" : "НЕТ") + "]\n";
 
     void LoadLevel(int index)
     {
@@ -160,17 +188,17 @@ public class CheeseMiniGame : MiniGameBase
         {
             var p = CatPos(i, 0);
             GameObject c = CatPrefab != null
-                ? SpawnModel(CatPrefab, CatSize, Pos(p, ActorH(true)))
+                ? SpawnModel(CatPrefab, CatWidth, CatScale, Pos(p, ActorH(true)))
                 : Prim(PrimitiveType.Cube, Pos(p, 0.01f), new Vector3(Cell * 0.7f, 0.02f, Cell * 0.7f), new Color(0.85f, 0.15f, 0.15f));
             catObjs.Add(c.transform); catTargets.Add(c.transform.localPosition);
         }
         GameObject m = MousePrefab != null
-            ? SpawnModel(MousePrefab, MouseSize, Pos(mouse, ActorH(false)))
+            ? SpawnModel(MousePrefab, MouseWidth, MouseScale, Pos(mouse, ActorH(false)))
             : Prim(PrimitiveType.Sphere, Pos(mouse, 0.01f), Vector3.one * (Cell * 0.55f), new Color(0.55f, 0.55f, 0.6f));
         mouseObj = m.transform; mouseTarget = mouseObj.localPosition;
 
         Refresh();
-        Status?.Invoke("Уровень " + (levelIndex + 1) + "/" + levels.Length + ": проведи мышку в нору (чёрный круг), не попадись кошкам. Красная клетка - туда придёт кошка, зелёная - можно идти. Тап по зелёной клетке - шаг, тап по мышке - ждать");
+        Status?.Invoke(Diag() + "Уровень " + (levelIndex + 1) + "/" + levels.Length + ": проведи мышку в нору (чёрный круг), не попадись кошкам. Красная клетка - туда придёт кошка, зелёная - можно идти. Тап по зелёной клетке - шаг, тап по мышке - ждать");
     }
 
     // 0 для моделей этого типа, 0.01 для простой фигуры
